@@ -19,6 +19,13 @@ class RishtaAudioEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private noiseBuffer: AudioBuffer | null = null;
+  private kamleshAudio: HTMLAudioElement | null = null;
+  private kundliRejectAudio: HTMLAudioElement | null = null;
+  private kundliRejectStopTimer: number | null = null;
+  private kundliRejectFadeInterval: number | null = null;
+  private kundliAcceptAudio: HTMLAudioElement | null = null;
+  private kundliAcceptStopTimer: number | null = null;
+  private kundliAcceptFadeInterval: number | null = null;
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled) return null;
@@ -438,6 +445,341 @@ class RishtaAudioEngine {
       this.playTone(ctx, 'sine', 420, 920, now, 0.075, 0.11, 0.005);
       this.playTone(ctx, 'sine', 580, 1280, now + 0.075, 0.085, 0.12, 0.005);
       this.playTone(ctx, 'triangle', 1480, 1660, now + 0.15, 0.14, 0.055, 0.005);
+    });
+  }
+
+  playExcitedAccept(): void {
+    this.safePlay((ctx, now) => {
+      // Bright, excited rising major fanfare + sparkling chimes + tiny festive dhol double-tap
+      const arp = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+      arp.forEach((f, idx) => {
+        const t = now + idx * 0.048;
+        this.playTone(ctx, 'triangle', f, f * 1.015, t, 0.24, 0.11, 0.005);
+        this.playTone(ctx, 'sine', f * 1.5, f * 1.5, t + 0.01, 0.18, 0.032, 0.004);
+      });
+      // Joyful final sparkle chord
+      const chordTime = now + 0.29;
+      [1046.5, 1318.51, 1567.98].forEach((f) => {
+        this.playTone(ctx, 'sine', f, f, chordTime, 0.52, 0.068, 0.008);
+      });
+      // Playful celebratory dhol bounce
+      this.playDholBeat(ctx, now + 0.02, true, 0.14);
+      this.playDholBeat(ctx, now + 0.16, false, 0.12);
+      this.playDholBeat(ctx, now + 0.28, true, 0.18);
+    });
+  }
+
+  playSadReject(): void {
+    this.safePlay((ctx, now) => {
+      // Dramatic drooping sad sigh ("aww... nooo...") with gentle vibrato sag
+      const notes: Array<{ f1: number; f2: number; t: number; dur: number; wobble?: boolean }> = [
+        { f1: 392.0, f2: 370.0, t: 0.0, dur: 0.22 },
+        { f1: 349.23, f2: 329.63, t: 0.24, dur: 0.24 },
+        { f1: 311.13, f2: 246.94, t: 0.5, dur: 0.62, wobble: true },
+      ];
+      notes.forEach((n) => {
+        const start = now + n.t;
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n.f1, start);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, n.f2), start + n.dur);
+
+        if (n.wobble) {
+          const lfo = ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(5.4, start + 0.08);
+          const lfoGain = ctx.createGain();
+          lfoGain.gain.setValueAtTime(6.0, start + 0.08);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          lfo.start(start + 0.08);
+          lfo.stop(start + n.dur + 0.05);
+        }
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(980, start);
+        filter.frequency.exponentialRampToValueAtTime(360, start + n.dur);
+        filter.Q.setValueAtTime(2.2, start);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.1, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur + 0.04);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start);
+        osc.stop(start + n.dur + 0.06);
+      });
+      // Soft deflated low thud
+      this.playTone(ctx, 'sine', 128, 62, now + 0.5, 0.45, 0.09, 0.01);
+    });
+  }
+
+  playRunawayBoing(): void {
+    this.safePlay((ctx, now) => {
+      // Cheeky cartoon spring "BOING-oing-oing!" when a laptop resists rejection
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(310, now + 0.19);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(360, now + 0.4);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.45);
+    });
+  }
+
+  stopKamleshClip(): void {
+    if (!this.kamleshAudio) return;
+    try {
+      this.kamleshAudio.pause();
+      this.kamleshAudio.currentTime = 0;
+    } catch {
+      // Ignore audio stop errors.
+    }
+  }
+
+  playKamleshClip(onEnded?: () => void): boolean {
+    if (!this.enabled || typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return false;
+    }
+    try {
+      if (!this.kamleshAudio) {
+        this.kamleshAudio = new Audio('/audio/kamlesh.mp3');
+        this.kamleshAudio.preload = 'auto';
+      }
+      this.stopKamleshClip();
+      this.kamleshAudio.volume = 1.0;
+      this.kamleshAudio.onended = () => onEnded?.();
+      const playPromise = this.kamleshAudio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Autoplay blocked or missing file — fall back to dramatic synth sting.
+          this.playKamleshDunDunDun();
+          onEnded?.();
+        });
+      }
+      return true;
+    } catch {
+      this.playKamleshDunDunDun();
+      onEnded?.();
+      return false;
+    }
+  }
+
+  stopKundliRejectSnippet(): void {
+    if (this.kundliRejectStopTimer !== null) {
+      window.clearTimeout(this.kundliRejectStopTimer);
+      this.kundliRejectStopTimer = null;
+    }
+    if (this.kundliRejectFadeInterval !== null) {
+      window.clearInterval(this.kundliRejectFadeInterval);
+      this.kundliRejectFadeInterval = null;
+    }
+    if (!this.kundliRejectAudio) return;
+    try {
+      this.kundliRejectAudio.pause();
+      this.kundliRejectAudio.currentTime = 0;
+      this.kundliRejectAudio.volume = 0.85;
+    } catch {
+      // Ignore audio stop errors.
+    }
+  }
+
+  playKundliRejectSnippet(durationMs = 11000, startSec = 0): boolean {
+    if (!this.enabled || typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return false;
+    }
+    try {
+      if (!this.kundliRejectAudio) {
+        this.kundliRejectAudio = new Audio('/audio/kundli-reject.mp3');
+        this.kundliRejectAudio.preload = 'metadata';
+      }
+      this.stopKundliRejectSnippet();
+      const audio = this.kundliRejectAudio;
+      audio.volume = 0.85;
+      audio.currentTime = startSec;
+
+      const fadeDurationMs = 2400;
+      const fadeStartMs = Math.max(800, durationMs - fadeDurationMs);
+      const startFade = () => {
+        const startVol = audio.volume;
+        const steps = 16;
+        const stepMs = fadeDurationMs / steps;
+        let step = 0;
+        this.kundliRejectFadeInterval = window.setInterval(() => {
+          step += 1;
+          audio.volume = Math.max(0, startVol * (1 - step / steps));
+          if (step >= steps) {
+            this.stopKundliRejectSnippet();
+          }
+        }, stepMs);
+      };
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          this.stopKundliRejectSnippet();
+          this.playSadTrombone();
+        });
+      }
+
+      this.kundliRejectStopTimer = window.setTimeout(() => {
+        this.kundliRejectStopTimer = null;
+        startFade();
+      }, fadeStartMs);
+      return true;
+    } catch {
+      this.playSadTrombone();
+      return false;
+    }
+  }
+
+  stopKundliAcceptBgm(): void {
+    if (this.kundliAcceptStopTimer !== null) {
+      window.clearTimeout(this.kundliAcceptStopTimer);
+      this.kundliAcceptStopTimer = null;
+    }
+    if (this.kundliAcceptFadeInterval !== null) {
+      window.clearInterval(this.kundliAcceptFadeInterval);
+      this.kundliAcceptFadeInterval = null;
+    }
+    if (!this.kundliAcceptAudio) return;
+    try {
+      this.kundliAcceptAudio.pause();
+      this.kundliAcceptAudio.currentTime = 100;
+      this.kundliAcceptAudio.volume = 0.85;
+    } catch {
+      // Ignore audio stop errors.
+    }
+  }
+
+  playKundliAcceptBgm(startSec = 100, durationMs = 20000): boolean {
+    if (!this.enabled || typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return false;
+    }
+    try {
+      if (!this.kundliAcceptAudio) {
+        this.kundliAcceptAudio = new Audio('/audio/kundli-accept.mp3');
+        this.kundliAcceptAudio.preload = 'metadata';
+      }
+      this.stopKundliAcceptBgm();
+      const audio = this.kundliAcceptAudio;
+      audio.volume = 0.85;
+
+      const fadeDurationMs = 2200;
+      const fadeStartMs = Math.max(1000, durationMs - fadeDurationMs);
+      const startFade = () => {
+        const startVol = audio.volume;
+        const steps = 16;
+        const stepMs = fadeDurationMs / steps;
+        let step = 0;
+        this.kundliAcceptFadeInterval = window.setInterval(() => {
+          step += 1;
+          audio.volume = Math.max(0, startVol * (1 - step / steps));
+          if (step >= steps) {
+            this.stopKundliAcceptBgm();
+          }
+        }, stepMs);
+      };
+
+      const startPlayback = () => {
+        try {
+          if (Number.isFinite(audio.duration) && startSec < audio.duration) {
+            audio.currentTime = startSec;
+          } else {
+            audio.currentTime = startSec;
+          }
+        } catch {
+          // Wait for seekable range silently.
+        }
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            this.stopKundliAcceptBgm();
+            this.playShehnaiFanfare();
+          });
+        }
+        this.kundliAcceptStopTimer = window.setTimeout(() => {
+          this.kundliAcceptStopTimer = null;
+          startFade();
+        }, fadeStartMs);
+      };
+
+      if (audio.readyState >= 1) {
+        startPlayback();
+      } else {
+        const onMeta = () => {
+          audio.removeEventListener('loadedmetadata', onMeta);
+          startPlayback();
+        };
+        audio.addEventListener('loadedmetadata', onMeta);
+        audio.load();
+      }
+      return true;
+    } catch {
+      this.playShehnaiFanfare();
+      return false;
+    }
+  }
+
+  playKamleshDunDunDun(): void {
+    this.safePlay((ctx, now) => {
+      // Iconic dramatic "DUN... DUN... DUNNN!" entrance sting for Kamlesh
+      const hits: Array<{ t: number; dur: number; freqs: number[]; amp: number }> = [
+        { t: 0.0, dur: 0.34, freqs: [110.0, 146.83, 220.0], amp: 0.16 },   // DUN
+        { t: 0.38, dur: 0.34, freqs: [103.83, 138.59, 207.65], amp: 0.17 }, // DUN
+        { t: 0.78, dur: 1.05, freqs: [87.31, 130.81, 174.61, 207.65], amp: 0.19 }, // DUNNN!
+      ];
+
+      hits.forEach((h, hitIdx) => {
+        const start = now + h.t;
+        // Punchy sub/timpani drop
+        this.playTone(ctx, 'sine', 150 - hitIdx * 12, 46, start, Math.min(0.45, h.dur), h.amp * 1.15, 0.005);
+        this.playNoiseBurst(ctx, start, 0.09, 'lowpass', 780, 180, h.amp * 0.45, 0.9);
+
+        // Dramatic brassy chord stab
+        h.freqs.forEach((f) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, start);
+          if (hitIdx === 2) {
+            osc.frequency.linearRampToValueAtTime(f * 0.985, start + h.dur);
+          }
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(hitIdx === 2 ? 1650 : 1250, start);
+          filter.frequency.exponentialRampToValueAtTime(340, start + h.dur);
+          filter.Q.setValueAtTime(2.6, start);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(h.amp * 0.42, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + h.dur + 0.05);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(start);
+          osc.stop(start + h.dur + 0.08);
+        });
+      });
     });
   }
 }

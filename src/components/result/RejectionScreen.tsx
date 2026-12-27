@@ -45,12 +45,13 @@ export function RejectionScreen({
       setStampVisible(true);
     }, 60);
     const soundTimer = window.setTimeout(() => {
-      sfx.playSadTrombone();
+      sfx.playKundliRejectSnippet(12000, 0);
     }, 280);
 
     return () => {
       window.clearTimeout(stampTimer);
       window.clearTimeout(soundTimer);
+      sfx.stopKundliRejectSnippet();
     };
   }, [onTriggerShake]);
 

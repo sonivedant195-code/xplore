@@ -172,11 +172,14 @@ export function ResultScreen({
       celebratedKeyRef.current = record.id;
       onTriggerCelebration();
       fireWeddingConfetti();
-      sfx.playShehnaiFanfare();
+      sfx.playKundliAcceptBgm(100, 20000);
       const sealTimer = window.setTimeout(() => {
         sfx.playWaxSeal();
       }, 480);
-      return () => window.clearTimeout(sealTimer);
+      return () => {
+        window.clearTimeout(sealTimer);
+        sfx.stopKundliAcceptBgm();
+      };
     }
   }, [record, isSuccess, onRecordSaved, onTriggerCelebration]);
 

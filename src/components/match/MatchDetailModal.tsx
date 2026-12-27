@@ -363,7 +363,11 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      sfx.playClick();
+                      if (isShortlisted) {
+                        sfx.playSadReject();
+                      } else {
+                        sfx.playExcitedAccept();
+                      }
                       onToggleShortlist(profile);
                     }}
                     className="btn-teal rounded-md px-4 py-2 text-sm inline-flex items-center justify-center gap-2"
