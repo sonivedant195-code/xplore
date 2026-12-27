@@ -43,7 +43,7 @@ export function AppShell({
 
   return (
     <div
-      className={`relative min-h-screen flex flex-col overflow-x-clip ${
+      className={`relative min-h-[100dvh] flex flex-col overflow-x-clip ${
         shake ? 'shake-dramatic' : ''
       }`}
     >

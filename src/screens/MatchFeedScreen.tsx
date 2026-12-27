@@ -494,7 +494,7 @@ export const MatchFeedScreen: React.FC<MatchFeedScreenProps> = ({
       <div className="flex flex-col items-center">
         {deck.length > 0 ? (
           <>
-            <div className="relative w-full max-w-[390px] h-[520px] sm:h-[550px] mx-auto my-2">
+            <div className="relative w-full max-w-[390px] h-[460px] sm:h-[500px] lg:h-[520px] mx-auto my-2">
               <AnimatePresence initial={false}>
                 {visibleStack
                   .slice()

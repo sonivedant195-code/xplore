@@ -17,6 +17,7 @@ import { MatchFeedScreen } from '@/screens/MatchFeedScreen';
 import { KundliScreen } from '@/screens/KundliScreen';
 import { NegotiationScreen } from '@/screens/NegotiationScreen';
 import { ResultScreen } from '@/screens/ResultScreen';
+import { ElopeEscapeScreen } from '@/screens/ElopeEscapeScreen';
 import { WeddingPublicScreen } from '@/screens/WeddingPublicScreen';
 import { GalleryScreen } from '@/screens/GalleryScreen';
 import { AboutScreen } from '@/screens/AboutScreen';
@@ -607,6 +608,45 @@ function AppContent() {
               onGoMatches={() => navigate('/matches')}
               onGoKundli={() => navigate('/kundli')}
               onGoBiodata={() => navigate('/biodata')}
+              onStartEscape={() => navigate('/escape')}
+            />
+          }
+        />
+        <Route
+          path="/escape"
+          element={
+            <ElopeEscapeScreen
+              result={kundliResult}
+              onEscaped={(stats) => {
+                if (!kundliResult) {
+                  handleEnsureMatchForCourt();
+                }
+                setAgreedDowry((prev) => {
+                  const badge = `Escaped Sharmaji Aunty — ${stats.distance}m Bhopal Sprint (${stats.coins} Shagun Coins)`;
+                  return prev.some((item) => item.startsWith('Escaped Sharmaji Aunty'))
+                    ? prev.map((item) =>
+                        item.startsWith('Escaped Sharmaji Aunty') ? badge : item
+                      )
+                    : [...prev, badge];
+                });
+                setIsOverrideElopement(true);
+                triggerCelebration();
+                navigate('/result');
+              }}
+              onSkipToCertificate={() => {
+                if (!kundliResult) {
+                  handleEnsureMatchForCourt();
+                }
+                setAgreedDowry((prev) =>
+                  prev.includes('Bribed Aunty with Adrak Chai')
+                    ? prev
+                    : [...prev, 'Bribed Aunty with Adrak Chai']
+                );
+                setIsOverrideElopement(true);
+                navigate('/result');
+              }}
+              onBackToResult={() => navigate('/result')}
+              onGoMatches={() => navigate('/matches')}
             />
           }
         />

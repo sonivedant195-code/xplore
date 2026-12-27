@@ -39,6 +39,7 @@ export interface ResultScreenProps {
   onGoMatches: () => void;
   onGoKundli: () => void;
   onGoBiodata: () => void;
+  onStartEscape?: () => void;
 }
 
 function sanitizeFilename(input: string): string {
@@ -92,6 +93,7 @@ export function ResultScreen({
   onGoMatches,
   onGoKundli,
   onGoBiodata,
+  onStartEscape,
 }: ResultScreenProps) {
   const [activeTab, setActiveTab] = useState<'certificate' | 'patrika'>('certificate');
   const [elopedLocally, setElopedLocally] = useState(false);
@@ -335,7 +337,13 @@ export function ResultScreen({
         onTriggerShake={onTriggerShake}
         onRetryMatches={onGoMatches}
         onRetryKundli={onGoKundli}
-        onOverrideElope={handleOverrideElope}
+        onOverrideElope={() => {
+          if (onStartEscape) {
+            onStartEscape();
+            return;
+          }
+          handleOverrideElope();
+        }}
       />
     );
   }
