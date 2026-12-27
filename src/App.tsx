@@ -12,6 +12,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AiAuntyPanel } from '@/components/aunty/AiAuntyPanel';
 import { PadosiGossipModal } from '@/components/aunty/PadosiGossipModal';
 import { VerdictOverlay } from '@/components/kundli/VerdictOverlay';
+import { MandapChaosOverlay } from '@/components/chaos/MandapChaosOverlay';
 import { BribeBar } from '@/components/ui/BribeBar';
 import {
   applyGunaBribe,
@@ -116,6 +117,7 @@ interface KundliRouteWrapperProps {
   onProceedResult: (result: KundliResult, override?: boolean) => void;
   onGoBiodata: () => void;
   bribeBar?: React.ReactNode;
+  onOpenChaos?: () => void;
 }
 
 function KundliRouteWrapper({
@@ -128,6 +130,7 @@ function KundliRouteWrapper({
   onProceedResult,
   onGoBiodata,
   bribeBar,
+  onOpenChaos,
 }: KundliRouteWrapperProps) {
   const [searchParams] = useSearchParams();
   const roomCode = searchParams.get('room') ?? undefined;
@@ -157,6 +160,7 @@ function KundliRouteWrapper({
       onProceedResult={onProceedResult}
       onGoBiodata={onGoBiodata}
       bribeBar={bribeBar}
+      onOpenChaos={onOpenChaos}
     />
   );
 }
@@ -199,6 +203,7 @@ function AppContent() {
   const [missionBannerEvent, setMissionBannerEvent] = useState<MissionBannerEvent | null>(null);
   const [verdictOpen, setVerdictOpen] = useState(false);
   const [verdictResult, setVerdictResult] = useState<KundliResult | null>(null);
+  const [chaosOpen, setChaosOpen] = useState(false);
   const [bribeWallet, setBribeWallet] = useState<BribeWallet>(() => loadBribeWallet());
   const pendingPostKundliGossipRef = useRef<KundliResult | null>(null);
   const bannerIdCounterRef = useRef(1);
@@ -751,6 +756,7 @@ function AppContent() {
               onProceedNegotiation={handleProceedNegotiation}
               onProceedResult={handleProceedResult}
               onGoBiodata={() => navigate('/biodata')}
+              onOpenChaos={() => setChaosOpen(true)}
               bribeBar={
                 <BribeBar
                   target="pandit"
@@ -956,6 +962,13 @@ function AppContent() {
         event={missionBannerEvent}
         sfxEnabled={settings.sfxEnabled}
         onDismiss={() => setMissionBannerEvent(null)}
+      />
+
+      <MandapChaosOverlay
+        open={chaosOpen}
+        sfxEnabled={settings.sfxEnabled}
+        onToggleSfx={() => handleToggleSetting('sfxEnabled')}
+        onClose={() => setChaosOpen(false)}
       />
     </AppShell>
   );

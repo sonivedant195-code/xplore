@@ -486,6 +486,103 @@ class RishtaAudioEngine {
       });
     });
   }
+
+  playCalmShehnai(): () => void {
+    if (!this.enabled) return () => {};
+    const ctx = this.ensureContext();
+    if (!ctx) return () => {};
+
+    const nodes: AudioScheduledSourceNode[] = [];
+    const gains: GainNode[] = [];
+    try {
+      const now = ctx.currentTime;
+      // Soft calm tanpura drone (C4)
+      const drone = ctx.createOscillator();
+      drone.type = 'sine';
+      drone.frequency.setValueAtTime(261.63, now);
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.0001, now);
+      droneGain.gain.linearRampToValueAtTime(0.04, now + 0.15);
+      droneGain.gain.linearRampToValueAtTime(0.0001, now + 2.3);
+      drone.connect(droneGain);
+      droneGain.connect(ctx.destination);
+      drone.start(now);
+      drone.stop(now + 2.35);
+      nodes.push(drone);
+      gains.push(droneGain);
+
+      // Gentle reed-like calm shehnai phrase
+      const phrase: Array<[number, number, number]> = [
+        [523.25, 0.0, 0.48],  // Sa
+        [587.33, 0.45, 0.42], // Re
+        [659.25, 0.85, 0.5],  // Ga
+        [783.99, 1.32, 0.65], // Pa
+      ];
+      phrase.forEach(([freq, offset, dur]) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq * 0.98, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + offset + 0.1);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(freq * 2.1, now + offset);
+        filter.Q.setValueAtTime(2.8, now + offset);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now + offset);
+        g.gain.linearRampToValueAtTime(0.065, now + offset + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.04);
+        nodes.push(osc);
+        gains.push(g);
+      });
+    } catch {
+      return () => {};
+    }
+
+    return () => {
+      try {
+        const t = ctx.currentTime;
+        gains.forEach((g) => {
+          g.gain.cancelScheduledValues(t);
+          g.gain.setTargetAtTime(0.0001, t, 0.015);
+        });
+        nodes.forEach((n) => {
+          try {
+            n.stop(t + 0.04);
+          } catch {
+            // Already stopped
+          }
+        });
+      } catch {
+        // Ignore stop cleanup issues
+      }
+    };
+  }
+
+  playRecordScratch(): void {
+    this.safePlay((ctx, now) => {
+      // Snappy vinyl needle rip / downward scratch
+      this.playNoiseBurst(ctx, now, 0.24, 'bandpass', 2400, 340, 0.2, 2.2);
+      this.playTone(ctx, 'sawtooth', 920, 110, now, 0.22, 0.14, 0.005);
+      this.playTone(ctx, 'square', 460, 75, now + 0.08, 0.16, 0.06, 0.004);
+    });
+  }
+
+  playFightImpact(): void {
+    this.safePlay((ctx, now) => {
+      // Comic slap / bonk / flying samosa impact
+      const pitchShift = 0.85 + Math.random() * 0.35;
+      this.playNoiseBurst(ctx, now, 0.085, 'bandpass', 1400 * pitchShift, 380, 0.16, 1.4);
+      this.playTone(ctx, 'triangle', 260 * pitchShift, 72, now, 0.11, 0.16, 0.004);
+    });
+  }
 }
 
 export const sfx = new RishtaAudioEngine();

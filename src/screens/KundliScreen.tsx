@@ -27,6 +27,7 @@ import { JudgeLaptopForm } from '@/components/kundli/JudgeLaptopForm';
 import { ChakraReveal } from '@/components/kundli/ChakraReveal';
 import { GunaBreakdown } from '@/components/kundli/GunaBreakdown';
 import { OwnerIcebreaker } from '@/components/kundli/OwnerIcebreaker';
+import { DoNotPressButton } from '@/components/chaos/DoNotPressButton';
 
 type KundliMode = 'quick' | 'room' | 'judge';
 
@@ -43,6 +44,7 @@ interface KundliScreenProps {
   onProceedResult: (result: KundliResult, override?: boolean) => void;
   onGoBiodata: () => void;
   bribeBar?: React.ReactNode;
+  onOpenChaos?: () => void;
 }
 
 export const KundliScreen: React.FC<KundliScreenProps> = ({
@@ -58,6 +60,7 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
   onProceedResult,
   onGoBiodata,
   bribeBar,
+  onOpenChaos,
 }) => {
   const [mode, setMode] = useState<KundliMode>(
     initialRoomCode ? 'room' : initialMode ?? 'quick'
@@ -368,6 +371,16 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
             result={activeResult}
             onProceedNegotiation={() => onProceedNegotiation(activeResult)}
           />
+
+          {/* Dramatic Post-Kundli Chaos Button */}
+          {onOpenChaos && (
+            <div className="pt-4 pb-2 flex flex-col items-center gap-2 text-center">
+              <p className="font-exe text-sm tracking-widest uppercase text-gold-pale/80">
+                Everything going too smoothly?
+              </p>
+              <DoNotPressButton onTrigger={onOpenChaos} />
+            </div>
+          )}
         </motion.div>
       )}
 
