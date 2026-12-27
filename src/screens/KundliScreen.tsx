@@ -26,6 +26,7 @@ import { RoomLobby } from '@/components/kundli/RoomLobby';
 import { JudgeLaptopForm } from '@/components/kundli/JudgeLaptopForm';
 import { ChakraReveal } from '@/components/kundli/ChakraReveal';
 import { GunaBreakdown } from '@/components/kundli/GunaBreakdown';
+import { OwnerIcebreaker } from '@/components/kundli/OwnerIcebreaker';
 
 type KundliMode = 'quick' | 'room' | 'judge';
 
@@ -348,6 +349,13 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
 
           {/* 8-Row Ashtakoota Patrika Ledger */}
           <GunaBreakdown result={activeResult} />
+
+          {/* Optional Owner-to-Owner Chai-Date Icebreaker */}
+          <OwnerIcebreaker
+            key={`${activeResult.id}-${activeResult.matchedAt}-icebreaker`}
+            result={activeResult}
+            onProceedNegotiation={() => onProceedNegotiation(activeResult)}
+          />
         </motion.div>
       )}
 

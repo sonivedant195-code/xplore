@@ -8,6 +8,7 @@ import {
   Layers,
   PlugZap,
   RefreshCw,
+  Send,
   Square,
   Volume2,
   VolumeX,
@@ -16,7 +17,15 @@ import {
 } from 'lucide-react';
 import type { GossipResponse, GossipTriggerMoment } from '@/types/rishta';
 import { sfx } from '@/lib/audio';
-import { speakAsPersona, stopSpeech, isSpeechSupported } from '@/lib/speech';
+import { sanitizeAuntyText } from '@/lib/safety';
+import {
+  AUNTY_VOICE_STYLES,
+  getAuntyVoicePreset,
+  isSpeechSupported,
+  speakAsPersona,
+  stopSpeech,
+  type AuntyVoiceStyle,
+} from '@/lib/speech';
 import { Win98Window } from '@/components/ui/Win98Window';
 import { ProfileArt } from '@/components/ui/ProfileArt';
 import { VoiceWaveform } from '@/components/aunty/VoiceWaveform';
@@ -52,6 +61,36 @@ const TOPIC_META: Record<GossipResponse['topic'], { label: string; icon: React.R
   charger: { label: 'charger', icon: <PlugZap className="w-3 h-3" /> },
 };
 
+const VOICE_STYLE_STORAGE_KEY = 'rishta_exe_gossip_voice_style_v1';
+
+function buildCharacterReply(userText: string, style: AuntyVoiceStyle): string {
+  const safe = sanitizeAuntyText(userText);
+  const lower = safe.toLowerCase();
+
+  if (style === 'dholakpur') {
+    if (lower.includes('laddoo') || lower.includes('chai')) {
+      return 'Arre waah! Ek plate laddoo lao, phir batati hoon kis laptop ki battery 12 percent pe ro rahi hai!';
+    }
+    return `Oho! "${safe}" sunke Dholakpur ke saare routers hil gaye! Pehle charger lagao aur 2 tab band karo!`;
+  }
+  if (style === 'cartoon-dadi') {
+    return `Humph! Humare zamaane mein 4MB RAM se sab chalta tha! "${safe}" — yeh sab naye Windows update ke nakhre hain!`;
+  }
+  if (style === 'anime-didi') {
+    return `Nani?! "${safe}"?! Mujhe toh pata tha is laptop ka fan secret turbo mode mein hai! Mega gossip alert!`;
+  }
+  if (style === 'filmy') {
+    return `Waqt ki ghadi ruk gayi... jab maine suna: "${safe}". Kisi ne Recycle Bin ko kabhi maaf nahi kiya.`;
+  }
+  if (lower.includes('battery') || lower.includes('charge')) {
+    return 'Maine suna hai battery health dekh ke pados ke powerbank ne bhi number block kar diya hai!';
+  }
+  if (lower.includes('tab') || lower.includes('chrome')) {
+    return 'Haan ji, 40 se zyada Chrome tabs kholna matlab mohalle mein seedha RAM crisis!';
+  }
+  return `Achha ji, "${safe}"? Ab toh yeh baat terrace WhatsApp group mein confirm karwani padegi!`;
+}
+
 export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
   open,
   gossip,
@@ -65,6 +104,19 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
   const [displayedText, setDisplayedText] = useState('');
   const [typingDone, setTypingDone] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [customReply, setCustomReply] = useState<string | null>(null);
+  const [voiceStyle, setVoiceStyle] = useState<AuntyVoiceStyle>(() => {
+    try {
+      const saved = window.localStorage.getItem(VOICE_STYLE_STORAGE_KEY) as AuntyVoiceStyle | null;
+      if (saved && AUNTY_VOICE_STYLES.some((s) => s.id === saved)) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'realistic';
+  });
+
+  const activePreset = useMemo(() => getAuntyVoicePreset(voiceStyle), [voiceStyle]);
 
   const wasOpenRef = useRef(false);
   const lastSpokenRef = useRef('');
@@ -84,15 +136,50 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
     onClose();
   };
 
-  const triggerSpeak = (text: string) => {
+  const triggerSpeak = (
+    text: string,
+    styleOverride?: AuntyVoiceStyle,
+    includeIntro = false,
+  ) => {
     if (!speechSupported) return;
     sfx.unlock();
     stopVoice();
     setIsSpeaking(true);
     speakAsPersona(text, 'padosi', {
+      voiceStyle: styleOverride ?? voiceStyle,
+      includeIntro,
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
     });
+  };
+
+  const handleSelectVoiceStyle = (nextStyle: AuntyVoiceStyle) => {
+    sfx.playClick();
+    setVoiceStyle(nextStyle);
+    try {
+      window.localStorage.setItem(VOICE_STYLE_STORAGE_KEY, nextStyle);
+    } catch {
+      // ignore
+    }
+    const textToSpeak = customReply || gossip?.rumour || 'Arre suno, chai taiyaar hai!';
+    if (speechSupported) {
+      triggerSpeak(textToSpeak, nextStyle, nextStyle !== 'realistic');
+    }
+  };
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = chatInput.trim();
+    if (!trimmed) return;
+    sfx.playGossipPop();
+    const reply = buildCharacterReply(trimmed, voiceStyle);
+    setCustomReply(reply);
+    setDisplayedText(reply);
+    setTypingDone(true);
+    setChatInput('');
+    if (speechSupported) {
+      triggerSpeak(reply, voiceStyle, false);
+    }
   };
 
   // Play pop-up sound on open transition and stop voice on close
@@ -141,6 +228,7 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
 
     const fullText = gossip.rumour;
     const rumourKey = `${fullText}|${gossip.topic}|${gossip.intensity}`;
+    setCustomReply(null);
     setDisplayedText('');
     setTypingDone(false);
 
@@ -166,7 +254,7 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
 
     if (voiceEnabled && speechSupported && lastSpokenRef.current !== rumourKey) {
       lastSpokenRef.current = rumourKey;
-      triggerSpeak(fullText);
+      triggerSpeak(fullText, voiceStyle, voiceStyle !== 'realistic');
     }
 
     return () => {
@@ -289,11 +377,16 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-exe text-xl leading-none text-[#004d4d] font-bold">
-                    Padosi Aunty (3rd Floor)
-                  </h4>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h4 className="font-exe text-xl leading-none text-[#004d4d] font-bold">
+                      {voiceStyle === 'realistic' ? 'Padosi Aunty (3rd Floor)' : activePreset.label}
+                    </h4>
+                    <span className="text-[10px] font-exe uppercase px-1.5 py-0.5 bg-gold-pale text-maroon border border-gold-antique">
+                      {activePreset.badge}
+                    </span>
+                  </div>
                   <p className="text-[11px] text-win98-shadow mt-0.5 leading-snug">
-                    Binoculars charged. Balcony Wi-Fi active. Source: “Bas mujhe kisi ne bataya...”
+                    {activePreset.subtitle}
                   </p>
 
                   {gossip && !loading && (
@@ -358,43 +451,94 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
                 )}
               </div>
 
+              {/* Aunty Character Voice Mode Picker */}
+              <div className="mt-3 bg-[#d4d0c8] border border-win98-dark p-2 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-exe text-[#111111] uppercase">
+                  <span>Choose Aunty Voice Mode</span>
+                  <span className="text-[#005757]">Tap to preview!</span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {AUNTY_VOICE_STYLES.map((preset) => {
+                    const selected = preset.id === voiceStyle;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleSelectVoiceStyle(preset.id)}
+                        className={`px-2 py-1 text-[11px] font-exe border cursor-pointer transition-colors ${
+                          selected
+                            ? 'bg-[#008080] text-white border-gold font-bold shadow-sm'
+                            : 'win98-button text-[#111111] hover:bg-gold-pale'
+                        }`}
+                        title={preset.subtitle}
+                      >
+                        {preset.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Voice indicator strip */}
-              <div className="mt-3 flex items-center justify-between gap-2 bg-[#c0c0c0] border border-win98-dark px-2.5 py-1.5">
+              <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#c0c0c0] border border-win98-dark px-2.5 py-1.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <VoiceWaveform active={isSpeaking} color="teal" bars={6} className="h-4 px-0" />
                   <span className="font-exe text-sm text-[#111111] truncate">
                     {!speechSupported
                       ? 'Text-only mode'
                       : isSpeaking
-                        ? 'Whispering fast...'
+                        ? `${activePreset.shortLabel} speaking...`
                         : voiceEnabled
-                          ? 'Voice ready'
+                          ? `${activePreset.shortLabel} ready`
                           : 'Voice muted'}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    disabled={!gossip || loading || !speechSupported}
-                    onClick={() => gossip && triggerSpeak(gossip.rumour)}
+                    disabled={(!gossip && !customReply) || loading || !speechSupported}
+                    onClick={() => {
+                      const target = customReply || gossip?.rumour;
+                      if (target) triggerSpeak(target, voiceStyle, voiceStyle !== 'realistic');
+                    }}
                     className="win98-button text-xs py-0.5 px-2 inline-flex items-center gap-1"
-                    aria-label="Replay Padosi Aunty whisper"
+                    aria-label="Replay Aunty voice"
                   >
                     <Volume2 className="w-3 h-3" />
-                    Replay Whisper
+                    Replay
                   </button>
                   <button
                     type="button"
                     disabled={!isSpeaking}
                     onClick={stopVoice}
                     className="win98-button text-xs py-0.5 px-2 inline-flex items-center gap-1"
-                    aria-label="Stop Padosi Aunty voice"
+                    aria-label="Stop Aunty voice"
                   >
                     <Square className="w-3 h-3" />
-                    Stop Voice
+                    Stop
                   </button>
                 </div>
               </div>
+
+              {/* Quick Chat-Back Input */}
+              <form onSubmit={handleSendChat} className="mt-2.5 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  maxLength={140}
+                  placeholder={`Reply to ${activePreset.shortLabel} (e.g. battery, laddoo, chai)...`}
+                  className="flex-1 min-w-0 bg-white border-2 border-win98-shadow px-2.5 py-1.5 text-xs text-[#111111] focus:outline-none focus:border-[#008080]"
+                />
+                <button
+                  type="submit"
+                  disabled={!chatInput.trim()}
+                  className="win98-button px-2.5 py-1.5 text-xs font-exe inline-flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Ask</span>
+                </button>
+              </form>
 
               {/* Action buttons */}
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
