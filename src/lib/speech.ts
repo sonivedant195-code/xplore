@@ -220,6 +220,17 @@ let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesListenerAttached = false;
 let activePlaybackToken = 0;
 let pendingPauseTimer: number | null = null;
+let speechActive = false;
+
+export function isSpeechActive(): boolean {
+  if (speechActive || pendingPauseTimer !== null) return true;
+  if (!isSpeechSupported()) return false;
+  try {
+    return window.speechSynthesis?.speaking === true;
+  } catch {
+    return false;
+  }
+}
 
 export function isSpeechSupported(): boolean {
   return (
@@ -363,6 +374,7 @@ function splitIntoSentences(text: string): string[] {
 
 export function stopSpeech(): void {
   activePlaybackToken += 1;
+  speechActive = false;
   if (pendingPauseTimer !== null) {
     window.clearTimeout(pendingPauseTimer);
     pendingPauseTimer = null;
@@ -392,6 +404,7 @@ export function speakAsPersona(
   try {
     stopSpeech();
     const myToken = activePlaybackToken;
+    speechActive = true;
 
     const tuning = PERSONA_TUNING[persona];
     const voice = pickVoiceForPersona(persona, preset);
@@ -413,6 +426,7 @@ export function speakAsPersona(
     const speakChunk = (index: number) => {
       if (myToken !== activePlaybackToken) return;
       if (index >= chunks.length) {
+        speechActive = false;
         opts?.onEnd?.();
         return;
       }
@@ -453,6 +467,7 @@ export function speakAsPersona(
       utterance.onend = () => {
         if (myToken !== activePlaybackToken) return;
         if (index + 1 >= chunks.length) {
+          speechActive = false;
           opts?.onEnd?.();
           return;
         }
@@ -464,6 +479,7 @@ export function speakAsPersona(
 
       utterance.onerror = () => {
         if (myToken !== activePlaybackToken) return;
+        speechActive = false;
         opts?.onEnd?.();
       };
 
@@ -473,6 +489,7 @@ export function speakAsPersona(
     speakChunk(0);
     return true;
   } catch {
+    speechActive = false;
     opts?.onEnd?.();
     return false;
   }

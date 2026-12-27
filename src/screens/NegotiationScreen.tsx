@@ -33,6 +33,15 @@ import { Win98Window } from '@/components/ui/Win98Window';
 import { ShubhLabhHeader } from '@/components/ui/SvgMotifs';
 import { RelativeCard } from '@/components/negotiation/RelativeCard';
 import { DowryLedger } from '@/components/negotiation/DowryLedger';
+import { BribeBar } from '@/components/ui/BribeBar';
+import {
+  BRIBE_ITEMS,
+  loadBribeWallet,
+  refillCanteen,
+  spendBribe,
+  type BribeKind,
+  type BribeWallet,
+} from '@/lib/bribes';
 
 interface NegotiationScreenProps {
   userBiodata: LaptopBiodata | null;
@@ -140,6 +149,7 @@ export const NegotiationScreen: React.FC<NegotiationScreenProps> = ({
   const [status, setStatus] = useState<'active' | 'settled' | 'walkout'>('active');
   const [messages, setMessages] = useState<NegotiationMessage[]>(() => createInitialMessages(partnerName));
   const [activeRelative, setActiveRelative] = useState<RelativeId>('mamaji');
+  const [bribeWallet, setBribeWallet] = useState<BribeWallet>(() => loadBribeWallet());
   const [customReply, setCustomReply] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [shaking, setShaking] = useState<boolean>(false);
@@ -360,6 +370,35 @@ export const NegotiationScreen: React.FC<NegotiationScreenProps> = ({
     );
   }
 
+  const handleCourtBribe = (kind: BribeKind, reaction: string): boolean => {
+    const res = spendBribe(bribeWallet, kind);
+    if (!res.ok) return false;
+    setBribeWallet(res.wallet);
+    const meta = BRIBE_ITEMS[kind];
+    setFufaMood((m) => Math.min(100, m + meta.moodBoost));
+    setDealScore((d) => Math.min(100, d + meta.dealBoost));
+    setActiveRelative('fufaji');
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: createId('msg'),
+        speaker: 'user',
+        text: `Served ${meta.emoji} ${meta.label} to Fufa ji & the elders!`,
+        timestamp: new Date().toISOString(),
+      },
+      {
+        id: createId('msg'),
+        speaker: 'relative',
+        relativeId: 'fufaji',
+        text: reaction,
+        moodDelta: meta.moodBoost,
+        dealDelta: meta.dealBoost,
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+    return true;
+  };
+
   return (
     <div
       className={`w-full max-w-6xl mx-auto px-3 sm:px-5 pt-4 sm:pt-6 pb-8 space-y-5 ${
@@ -429,6 +468,16 @@ export const NegotiationScreen: React.FC<NegotiationScreenProps> = ({
           );
         })}
       </div>
+
+      {/* Bribe Fufa ji with Chai / Samosa */}
+      <BribeBar
+        target="fufaji"
+        title="Serve Chai / Samosa to Fufa ji (Save the Shaadi!)"
+        wallet={bribeWallet}
+        onBribe={handleCourtBribe}
+        onRefill={() => setBribeWallet((w) => refillCanteen(w))}
+        disabled={status !== 'active'}
+      />
 
       {/* Main Split: Courtroom Log + Side Dowry Ledger */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 items-start">

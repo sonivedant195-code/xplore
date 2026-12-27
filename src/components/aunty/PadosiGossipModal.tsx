@@ -38,6 +38,7 @@ export interface PadosiGossipModalProps {
   voiceEnabled: boolean;
   onClose: () => void;
   onNextRumour: () => void;
+  bribeBar?: React.ReactNode;
 }
 
 const MOMENT_SUBTITLE: Record<GossipTriggerMoment, string> = {
@@ -99,6 +100,7 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
   voiceEnabled,
   onClose,
   onNextRumour,
+  bribeBar,
 }) => {
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [displayedText, setDisplayedText] = useState('');
@@ -539,6 +541,9 @@ export const PadosiGossipModal: React.FC<PadosiGossipModalProps> = ({
                   <span>Ask</span>
                 </button>
               </form>
+
+              {/* Chai-Samosa bribe bar to hush Padosi Aunty */}
+              {bribeBar && <div className="mt-2.5">{bribeBar}</div>}
 
               {/* Action buttons */}
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">

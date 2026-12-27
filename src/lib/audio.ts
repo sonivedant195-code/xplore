@@ -440,6 +440,52 @@ class RishtaAudioEngine {
       this.playTone(ctx, 'triangle', 1480, 1660, now + 0.15, 0.14, 0.055, 0.005);
     });
   }
+
+  playVerdictPass(): void {
+    this.safePlay((ctx, now) => {
+      // Warm rising golden synth chord (C5–E5–G5–C6) with gentle shimmer
+      const chord: Array<{ freq: number; delay: number; dur: number; peak: number }> = [
+        { freq: 523.25, delay: 0.0, dur: 1.05, peak: 0.085 },  // C5
+        { freq: 659.25, delay: 0.055, dur: 1.0, peak: 0.078 }, // E5
+        { freq: 783.99, delay: 0.11, dur: 0.95, peak: 0.072 }, // G5
+        { freq: 1046.5, delay: 0.165, dur: 1.15, peak: 0.08 }, // C6
+      ];
+      chord.forEach(({ freq, delay, dur, peak }) => {
+        const t = now + delay;
+        this.playTone(ctx, 'triangle', freq * 0.996, freq, t, dur, peak, 0.035);
+        this.playTone(ctx, 'sine', freq * 2, freq * 2, t + 0.015, dur * 0.72, peak * 0.28, 0.03);
+      });
+      // Soft golden shimmer tail
+      this.playTone(ctx, 'sine', 1567.98, 1567.98, now + 0.24, 0.85, 0.025, 0.06);
+    });
+  }
+
+  playVerdictFail(): void {
+    this.safePlay((ctx, now) => {
+      // Low dramatic descending bass thud/drone (165Hz -> 62Hz) + muted low triangle interval
+      this.playTone(ctx, 'sine', 165, 62, now, 0.85, 0.22, 0.012);
+      this.playTone(ctx, 'triangle', 123.47, 55.0, now + 0.03, 0.9, 0.09, 0.025);
+      this.playTone(ctx, 'triangle', 92.5, 49.0, now + 0.06, 0.95, 0.07, 0.035);
+      this.playNoiseBurst(ctx, now, 0.18, 'lowpass', 360, 90, 0.1, 1.1);
+    });
+  }
+
+  playMissionPassed(): void {
+    this.safePlay((ctx, now) => {
+      // Short crisp uplifting 4-note retro chime (quiet peak gain)
+      const notes: Array<[number, number, number]> = [
+        [523.25, 0.0, 0.16],   // C5
+        [659.25, 0.085, 0.16], // E5
+        [783.99, 0.17, 0.18],  // G5
+        [1046.5, 0.255, 0.42], // C6
+      ];
+      notes.forEach(([freq, offset, dur]) => {
+        const t = now + offset;
+        this.playTone(ctx, 'triangle', freq, freq, t, dur, 0.06, 0.006);
+        this.playTone(ctx, 'sine', freq * 2, freq * 2, t, dur * 0.65, 0.018, 0.005);
+      });
+    });
+  }
 }
 
 export const sfx = new RishtaAudioEngine();
