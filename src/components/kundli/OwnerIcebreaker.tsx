@@ -93,6 +93,39 @@ const ICEBREAKER_PROMPTS: IcebreakerPrompt[] = [
     vibeBoost: 21,
     badge: '5GHz Soulmates',
   },
+  {
+    id: 'bhopal-first-date',
+    question: 'Bhopal mein pehli romantic laptop date kahan rakhein?',
+    quickReplies: [
+      'Lake View par date — thandi hawa, zero overheating!',
+      'Indian Tea House par chai — aur battery 100% full!',
+      'Manubhavan Tekri par sunset — full cinematic mode!',
+    ],
+    vibeBoost: 26,
+    badge: 'Bhopal Certified Jodi',
+  },
+  {
+    id: 'bhopal-sunday',
+    question: 'Sunday subah ka romantic plan kya hoga?',
+    quickReplies: [
+      'MP Nagar Zone-1 mein Poha-Jalebi + thermal paste check!',
+      'DB Mall mein sirf AC khane jaayenge (free cooling!).',
+      'Van Vihar morning walk — 100% Airplane Mode!',
+    ],
+    vibeBoost: 22,
+    badge: 'DB Mall AC Lovers',
+  },
+  {
+    id: 'bhopal-rush',
+    question: 'Agar shaadi ki baraat 10 No. Market traffic mein phans jaaye toh?',
+    quickReplies: [
+      'Shahpura Lake ke paas chai break le lenge!',
+      'Boat Club pe cruiser book kar lenge — Wi-Fi optional!',
+      'New Market se naya USB-C cable leke hi aage badhenge!',
+    ],
+    vibeBoost: 23,
+    badge: 'Lake City Legends',
+  },
 ];
 
 function nowTime(): string {
@@ -110,6 +143,27 @@ function buildAutoReply(
   prompt?: IcebreakerPrompt,
 ): string {
   const lower = userText.toLowerCase();
+  if (lower.includes('lake view') || lower.includes('bhojtal') || lower.includes('boat club')) {
+    return `${partnerName} (${partnerGotra}) sharma gaya: "Lake View par date?! Upper Lake ki thandi hawa mein CPU temp seedha 32°C ho jayega!"`;
+  }
+  if (lower.includes('indian tea house') || lower.includes('ith')) {
+    return `${partnerName}: "Indian Tea House par chai? Ek adrak chai aur corner charging socket meri taraf se pakka!"`;
+  }
+  if (lower.includes('manubhavan') || lower.includes('tekri') || lower.includes('sunset')) {
+    return `${partnerName} ne screen brightness 100% kar di: "Manubhavan Tekri par sunset! Full golden-hour wallpaper material!"`;
+  }
+  if (lower.includes('db mall')) {
+    return `${partnerName}: "DB Mall ka central AC toh mera free liquid cooling system hai — bas weekend parking se bachke!"`;
+  }
+  if (lower.includes('poha') || lower.includes('jalebi') || lower.includes('mp nagar')) {
+    return `${partnerName}: "MP Nagar mein Poha-Jalebi aur coaching crowd ke beech apni alag ROM-com chalegi!"`;
+  }
+  if (lower.includes('10 no') || lower.includes('shahpura') || lower.includes('new market')) {
+    return `${partnerName}: "10 No. Market ke momos aur Shahpura Lake vibe — dono ka RAM khush ho gaya!"`;
+  }
+  if (lower.includes('van vihar')) {
+    return `${partnerName}: "Van Vihar mein Airplane Mode on — sirf nature aur zero notification drama!"`;
+  }
   if (lower.includes('charger') || lower.includes('battery') || lower.includes('socket')) {
     return `${partnerName} (${partnerGotra}) khush ho gaya! "Aisi sanskaari charger-sharing soch kam laptops mein milti hai."`;
   }

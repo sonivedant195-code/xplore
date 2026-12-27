@@ -33,6 +33,8 @@ export interface SwipeCardProps {
   onFlip: () => void;
   onSwipe: (direction: 'left' | 'right' | 'super') => void;
   onOpenDetails: () => void;
+  exitDirection?: 'left' | 'right' | 'super';
+  shakeKey?: number;
 }
 
 function normalizeCompatibility(score: number): { percent: number; gunas: number } {
@@ -103,6 +105,8 @@ export const SwipeCard: React.FC<SwipeCardProps> = ({
   onFlip,
   onSwipe,
   onOpenDetails,
+  exitDirection = 'right',
+  shakeKey = 0,
 }) => {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 0, 240], [-14, 0, 14]);
@@ -131,10 +135,8 @@ export const SwipeCard: React.FC<SwipeCardProps> = ({
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (!isTop) return;
     if (info.offset.x > 105 || info.velocity.x > 480) {
-      sfx.playSwipeRight();
       onSwipe('right');
     } else if (info.offset.x < -105 || info.velocity.x < -480) {
-      sfx.playSwipeLeft();
       onSwipe('left');
     }
     window.setTimeout(() => {
@@ -168,16 +170,27 @@ export const SwipeCard: React.FC<SwipeCardProps> = ({
         opacity: 0,
         rotate: stackRotate,
       }}
-      animate={{
-        scale: stackScale,
-        y: stackY,
-        opacity: stackIndex <= 2 ? 1 - stackIndex * 0.08 : 0,
-        rotate: isTop ? 0 : stackRotate,
-      }}
+      animate={
+        isTop && shakeKey > 0
+          ? {
+              scale: stackScale,
+              y: stackY,
+              opacity: 1,
+              x: [0, -14, 14, -10, 10, -5, 5, 0],
+              rotate: [0, -3, 3, -2, 2, 0],
+            }
+          : {
+              scale: stackScale,
+              y: stackY,
+              opacity: stackIndex <= 2 ? 1 - stackIndex * 0.08 : 0,
+              rotate: isTop ? 0 : stackRotate,
+            }
+      }
       exit={{
-        x: 340,
+        x: exitDirection === 'left' ? -360 : exitDirection === 'super' ? 0 : 340,
+        y: exitDirection === 'super' ? -280 : 0,
         opacity: 0,
-        rotate: 16,
+        rotate: exitDirection === 'left' ? -18 : exitDirection === 'super' ? -4 : 16,
         scale: 0.92,
         transition: { duration: 0.24, ease: 'easeIn' },
       }}

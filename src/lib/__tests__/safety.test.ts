@@ -27,7 +27,7 @@ describe('safety guardrails', () => {
   });
 
   it('ensures all generated roasts, gossip, and match profile lines stay safe', () => {
-    expect(MATCH_PROFILES).toHaveLength(12);
+    expect(MATCH_PROFILES).toHaveLength(13);
     for (const profile of MATCH_PROFILES) {
       expect(isSafeLaptopText(profile.auntyOneLiner), profile.profileKey).toBe(true);
       expect(isSafeLaptopText(profile.tagline), profile.profileKey).toBe(true);

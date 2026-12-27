@@ -77,9 +77,9 @@ export const ChakraReveal: React.FC<ChakraRevealProps> = ({ result, onComplete }
       setPhase('revealed');
 
       if (result.matched) {
-        sfx.playShehnaiFanfare();
+        sfx.playKundliAcceptBgm(100, 20000);
       } else {
-        sfx.playSadTrombone();
+        sfx.playKundliRejectSnippet(11000, 0);
         setShaking(true);
       }
 
