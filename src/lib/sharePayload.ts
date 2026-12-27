@@ -82,19 +82,60 @@ function isValidKundli(value: unknown): value is KundliResult {
   );
 }
 
+function compactKundliForQr(kundli: KundliResult, ultraCompact = false): KundliResult {
+  return {
+    ...kundli,
+    partnerA: compactBiodataForQr(kundli.partnerA),
+    partnerB: compactBiodataForQr(kundli.partnerB),
+    doshaAlert: ultraCompact ? null : kundli.doshaAlert ? kundli.doshaAlert.slice(0, 120) : null,
+    verdictSummary: ultraCompact
+      ? kundli.verdictTitle
+      : kundli.verdictSummary.slice(0, 160),
+    gunas: Array.isArray(kundli.gunas)
+      ? kundli.gunas.map((g) => ({
+          ...g,
+          reason: ultraCompact ? g.verdict : g.reason.slice(0, 70),
+        }))
+      : [],
+  };
+}
+
 export function encodeWeddingPayload(record: WeddingRecord): string {
   const compact: WeddingRecord = {
     ...record,
-    kundli: {
-      ...record.kundli,
-      partnerA: compactBiodataForQr(record.kundli.partnerA),
-      partnerB: compactBiodataForQr(record.kundli.partnerB),
-    },
-    agreedDowry: Array.isArray(record.agreedDowry) ? record.agreedDowry.slice(0, 10) : [],
-    auntyRoast: record.auntyRoast ? record.auntyRoast.slice(0, 320) : undefined,
-    padosiRumour: record.padosiRumour ? record.padosiRumour.slice(0, 260) : undefined,
+    kundli: compactKundliForQr(record.kundli, false),
+    agreedDowry: Array.isArray(record.agreedDowry)
+      ? record.agreedDowry.slice(0, 6).map((s) => s.slice(0, 60))
+      : [],
+    auntyRoast: record.auntyRoast ? record.auntyRoast.slice(0, 140) : undefined,
+    padosiRumour: record.padosiRumour ? record.padosiRumour.slice(0, 120) : undefined,
   };
-  return toBase64Url(JSON.stringify(compact));
+  const encoded = toBase64Url(JSON.stringify(compact));
+  if (encoded.length <= 1750) {
+    return encoded;
+  }
+
+  // Fallback ultra-compact payload so QRCodeSVG never throws "Data too long"
+  const minimal: WeddingRecord = {
+    ...record,
+    kundli: compactKundliForQr(record.kundli, true),
+    agreedDowry: Array.isArray(record.agreedDowry)
+      ? record.agreedDowry.slice(0, 4).map((s) => s.slice(0, 60))
+      : [],
+    auntyRoast: undefined,
+    padosiRumour: undefined,
+  };
+  return toBase64Url(JSON.stringify(minimal));
+}
+
+export function getSafeQrValue(url: string, fallbackId?: string): string {
+  if (url && url.length <= 1850) {
+    return url;
+  }
+  const baseOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://rishtaexex.netlify.app';
+  const idPart = fallbackId ? encodeURIComponent(fallbackId) : '';
+  return idPart ? `${baseOrigin}/wedding/${idPart}` : baseOrigin;
 }
 
 export function decodeWeddingPayload(encoded: string): WeddingRecord | null {

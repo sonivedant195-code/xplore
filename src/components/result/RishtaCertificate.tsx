@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Calendar, Cpu, HardDrive, MapPin, Battery, ShieldCheck, Sparkles, Quote } from 'lucide-react';
 import type { LaptopBiodata, WeddingRecord } from '@/types/rishta';
 import { APP_META } from '@/lib/constants';
-import { stripUnconsentedPhotos } from '@/lib/sharePayload';
+import { getSafeQrValue, stripUnconsentedPhotos } from '@/lib/sharePayload';
 import { OrnateFrame } from '@/components/ui/OrnateFrame';
 import {
   PaisleyCorner,
@@ -332,9 +332,9 @@ export const RishtaCertificate = forwardRef<HTMLDivElement, RishtaCertificatePro
               <div className="flex flex-col items-center text-center order-3 shrink-0">
                 <div className="bg-white p-2 border-2 border-[#5B0A1E] shadow-sm rounded-sm">
                   <QRCodeSVG
-                    value={shareUrl || 'https://rishta.exe'}
+                    value={getSafeQrValue(shareUrl, record.id)}
                     size={88}
-                    level="M"
+                    level="L"
                     fgColor="#3D0513"
                     bgColor="#FFFFFF"
                     includeMargin={false}

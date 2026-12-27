@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Heart, MapPin, Calendar, Wifi, Flame, Cable, Zap } from 'lucide-react';
 import type { LaptopBiodata, WeddingRecord } from '@/types/rishta';
 import { APP_META } from '@/lib/constants';
-import { stripUnconsentedPhotos } from '@/lib/sharePayload';
+import { getSafeQrValue, stripUnconsentedPhotos } from '@/lib/sharePayload';
 import {
   PaisleyCorner,
   ToranBanner,
@@ -284,9 +284,9 @@ export const WeddingCardView = forwardRef<HTMLDivElement, WeddingCardViewProps>(
                 <div className="flex flex-col items-center">
                   <div className="bg-white p-1.5 border-2 border-[#5B0A1E] rounded-sm shadow-sm">
                     <QRCodeSVG
-                      value={shareUrl || 'https://rishta.exe'}
+                      value={getSafeQrValue(shareUrl, record.id)}
                       size={78}
-                      level="M"
+                      level="L"
                       fgColor="#3D0513"
                       bgColor="#FFFFFF"
                       includeMargin={false}
