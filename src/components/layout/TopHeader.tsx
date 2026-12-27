@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Bell, Heart, Info, Sparkles } from 'lucide-react';
 import { APP_META, NAV_ITEMS } from '@/lib/constants';
@@ -10,6 +11,7 @@ interface TopHeaderProps {
   shortlistCount: number;
   onOpenAbout: () => void;
   gossipUnread: number;
+  missionBadge?: ReactNode;
 }
 
 export function TopHeader({
@@ -18,6 +20,7 @@ export function TopHeader({
   shortlistCount,
   onOpenAbout,
   gossipUnread,
+  missionBadge,
 }: TopHeaderProps) {
   const { pathname } = useLocation();
 
@@ -94,6 +97,8 @@ export function TopHeader({
 
         {/* Right utility actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {missionBadge}
+
           {/* Compact shortlist pill on mobile */}
           {shortlistCount > 0 && (
             <Link

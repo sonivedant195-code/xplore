@@ -42,6 +42,7 @@ interface KundliScreenProps {
   onProceedNegotiation: (result: KundliResult) => void;
   onProceedResult: (result: KundliResult, override?: boolean) => void;
   onGoBiodata: () => void;
+  bribeBar?: React.ReactNode;
 }
 
 export const KundliScreen: React.FC<KundliScreenProps> = ({
@@ -56,6 +57,7 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
   onProceedNegotiation,
   onProceedResult,
   onGoBiodata,
+  bribeBar,
 }) => {
   const [mode, setMode] = useState<KundliMode>(
     initialRoomCode ? 'room' : initialMode ?? 'quick'
@@ -84,6 +86,13 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
       setSelectedProfileId(initialPartner.id);
     }
   }, [initialPartner?.id]);
+
+  // Keep activeResult synced when a Pandit ji chai/samosa bribe updates the score externally
+  useEffect(() => {
+    if (lastResult && activeResult && lastResult.id === activeResult.id) {
+      setActiveResult(lastResult);
+    }
+  }, [lastResult, activeResult]);
 
   const scrollToStage = () => {
     window.setTimeout(() => {
@@ -346,6 +355,9 @@ export const KundliScreen: React.FC<KundliScreenProps> = ({
               </div>
             )}
           </div>
+
+          {/* Chai & Samosa Pandit ji Bribe Strip */}
+          {bribeBar}
 
           {/* 8-Row Ashtakoota Patrika Ledger */}
           <GunaBreakdown result={activeResult} />

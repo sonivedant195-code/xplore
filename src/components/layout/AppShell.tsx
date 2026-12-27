@@ -17,6 +17,7 @@ interface AppShellProps {
   gossipUnread: number;
   onSummonGossip: () => void;
   onOpenAbout: () => void;
+  missionBadge?: ReactNode;
   petalBoost?: boolean;
   shake?: boolean;
 }
@@ -30,6 +31,7 @@ export function AppShell({
   gossipUnread,
   onSummonGossip,
   onOpenAbout,
+  missionBadge,
   petalBoost = false,
   shake = false,
 }: AppShellProps) {
@@ -60,6 +62,7 @@ export function AppShell({
         shortlistCount={shortlistCount}
         onOpenAbout={onOpenAbout}
         gossipUnread={gossipUnread}
+        missionBadge={missionBadge}
       />
 
       {/* Subtle festive toran garland beneath top bar */}

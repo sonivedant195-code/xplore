@@ -32,6 +32,8 @@ export interface AiAuntyPanelProps {
   onSummonGossip: () => void;
   onGoMatches: () => void;
   onGoKundli: () => void;
+  onRoastListened?: () => void;
+  bribeBar?: React.ReactNode;
 }
 
 const MOOD_META: Record<
@@ -98,6 +100,8 @@ export const AiAuntyPanel: React.FC<AiAuntyPanelProps> = ({
   onSummonGossip,
   onGoMatches,
   onGoKundli,
+  onRoastListened,
+  bribeBar,
 }) => {
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -174,6 +178,7 @@ export const AiAuntyPanel: React.FC<AiAuntyPanelProps> = ({
       onEnd: () => {
         stopKaraoke();
         setIsSpeaking(false);
+        onRoastListened?.();
       },
     });
   };
@@ -200,6 +205,9 @@ export const AiAuntyPanel: React.FC<AiAuntyPanelProps> = ({
       lastAutoSpokenRef.current = roastKey;
       if (voiceEnabled && speechSupported) {
         triggerSpeak(roast.roast);
+      } else if (onRoastListened) {
+        // Fallback when voice is muted/unsupported so Mission 2 can still be completed by reading
+        window.setTimeout(() => onRoastListened(), 1200);
       }
     }
 
@@ -552,6 +560,9 @@ export const AiAuntyPanel: React.FC<AiAuntyPanelProps> = ({
               )}
             </AnimatePresence>
           </div>
+
+          {/* Chai-Samosa bribe bar for Sharmaji Aunty */}
+          {bribeBar && <div className="relative z-10 mt-4">{bribeBar}</div>}
 
           {/* Primary next-step CTAs */}
           <div className="relative z-10 mt-5 pt-4 border-t-2 border-dashed border-gold-antique/40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">

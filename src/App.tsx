@@ -11,6 +11,28 @@ import { AppShell } from '@/components/layout/AppShell';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AiAuntyPanel } from '@/components/aunty/AiAuntyPanel';
 import { PadosiGossipModal } from '@/components/aunty/PadosiGossipModal';
+import { VerdictOverlay } from '@/components/kundli/VerdictOverlay';
+import { BribeBar } from '@/components/ui/BribeBar';
+import {
+  applyGunaBribe,
+  BRIBE_ITEMS,
+  loadBribeWallet,
+  refillCanteen,
+  spendBribe,
+  type BribeKind,
+  type BribeWallet,
+} from '@/lib/bribes';
+import { MissionBanner, type MissionBannerEvent } from '@/components/missions/MissionBanner';
+import { MissionHudBadge } from '@/components/missions/MissionHudBadge';
+import {
+  completeMission,
+  hasCompletedBiodataWithPhoto,
+  loadMissionState,
+  MISSIONS,
+  resetMissions,
+  type MissionId,
+  type MissionState,
+} from '@/lib/missions';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { BiodataScreen } from '@/screens/BiodataScreen';
 import { MatchFeedScreen } from '@/screens/MatchFeedScreen';
@@ -93,6 +115,7 @@ interface KundliRouteWrapperProps {
   onProceedNegotiation: (result: KundliResult) => void;
   onProceedResult: (result: KundliResult, override?: boolean) => void;
   onGoBiodata: () => void;
+  bribeBar?: React.ReactNode;
 }
 
 function KundliRouteWrapper({
@@ -104,6 +127,7 @@ function KundliRouteWrapper({
   onProceedNegotiation,
   onProceedResult,
   onGoBiodata,
+  bribeBar,
 }: KundliRouteWrapperProps) {
   const [searchParams] = useSearchParams();
   const roomCode = searchParams.get('room') ?? undefined;
@@ -132,6 +156,7 @@ function KundliRouteWrapper({
       onProceedNegotiation={onProceedNegotiation}
       onProceedResult={onProceedResult}
       onGoBiodata={onGoBiodata}
+      bribeBar={bribeBar}
     />
   );
 }
@@ -168,6 +193,15 @@ function AppContent() {
   const [gossipLoading, setGossipLoading] = useState(false);
   const [gossipMoment, setGossipMoment] = useState<GossipTriggerMoment>('manual');
   const [gossipUnread, setGossipUnread] = useState(1);
+
+  // Mission & Verdict Overlay state
+  const [missionState, setMissionState] = useState<MissionState>(() => loadMissionState());
+  const [missionBannerEvent, setMissionBannerEvent] = useState<MissionBannerEvent | null>(null);
+  const [verdictOpen, setVerdictOpen] = useState(false);
+  const [verdictResult, setVerdictResult] = useState<KundliResult | null>(null);
+  const [bribeWallet, setBribeWallet] = useState<BribeWallet>(() => loadBribeWallet());
+  const pendingPostKundliGossipRef = useRef<KundliResult | null>(null);
+  const bannerIdCounterRef = useRef(1);
 
   // Shell visual effects
   const [petalBoost, setPetalBoost] = useState(false);
@@ -280,10 +314,53 @@ function AppContent() {
     [summonGossip]
   );
 
-  const handleSaveBiodata = useCallback((next: LaptopBiodata) => {
-    setBiodata(next);
-    saveBiodata(next);
+  const triggerMissionPassed = useCallback((id: MissionId, note?: string) => {
+    setMissionState((prev) => {
+      const outcome = completeMission(prev, id);
+      if (outcome.newlyCompleted) {
+        const eventId = bannerIdCounterRef.current++;
+        setMissionBannerEvent({
+          id: eventId,
+          mission: outcome.mission,
+          variant: 'passed',
+          note,
+        });
+      }
+      return outcome.state;
+    });
   }, []);
+
+  const triggerMissionRetry = useCallback((id: MissionId, note?: string) => {
+    const def = MISSIONS.find((m) => m.id === id);
+    if (!def) return;
+    const eventId = bannerIdCounterRef.current++;
+    setMissionBannerEvent({
+      id: eventId,
+      mission: def,
+      variant: 'retry',
+      note: note ?? def.failHint,
+    });
+  }, []);
+
+  const handleResetMissions = useCallback(() => {
+    const fresh = resetMissions();
+    setMissionState(fresh);
+    setMissionBannerEvent(null);
+    lastPostBiodataTriggerId.current = null;
+    lastPostKundliTriggerKey.current = null;
+    pendingPostKundliGossipRef.current = null;
+  }, []);
+
+  const handleSaveBiodata = useCallback(
+    (next: LaptopBiodata) => {
+      setBiodata(next);
+      saveBiodata(next);
+      if (hasCompletedBiodataWithPhoto(next)) {
+        triggerMissionPassed('ladka-dikhao');
+      }
+    },
+    [triggerMissionPassed]
+  );
 
   const handleConsultAunty = useCallback(
     async (target: LaptopBiodata, forceFresh = false) => {
@@ -405,14 +482,44 @@ function AppContent() {
     (result: KundliResult) => {
       setKundliResult(result);
       setIsOverrideElopement(false);
+      // Show full-screen Verdict Overlay first; defer Padosi Aunty so voices never clash!
+      setVerdictResult(result);
+      setVerdictOpen(true);
+      triggerMissionPassed('thirty-six-gunas');
+
       const triggerKey = `${result.id}:${result.matchedAt}`;
       if (lastPostKundliTriggerKey.current !== triggerKey) {
         lastPostKundliTriggerKey.current = triggerKey;
-        scheduleGossip('post-kundli', 1500, result.partnerA, result.partnerB, result.totalScore);
+        pendingPostKundliGossipRef.current = result;
+        setGossipUnread((n) => n + 1);
+      }
+
+      // If score failed, remind about Mission 5 retry instead of marking passed
+      if (!result.matched) {
+        window.setTimeout(() => {
+          triggerMissionRetry('pakka-karo');
+        }, 900);
       }
     },
-    [scheduleGossip]
+    [triggerMissionPassed, triggerMissionRetry]
   );
+
+  const handleVerdictContinue = useCallback(() => {
+    setVerdictOpen(false);
+    const pending = pendingPostKundliGossipRef.current;
+    pendingPostKundliGossipRef.current = null;
+    if (pending) {
+      scheduleGossip('post-kundli', 1200, pending.partnerA, pending.partnerB, pending.totalScore);
+    }
+  }, [scheduleGossip]);
+
+  const handleVerdictTryAgain = useCallback(() => {
+    setVerdictOpen(false);
+    pendingPostKundliGossipRef.current = null;
+    setKundliResult(null);
+    setIsOverrideElopement(false);
+    navigate('/kundli');
+  }, [navigate]);
 
   const handleProceedNegotiation = useCallback(
     (result: KundliResult) => {
@@ -466,6 +573,80 @@ function AppContent() {
     [navigate]
   );
 
+  const handleRefillBribes = useCallback(() => {
+    setBribeWallet((w) => refillCanteen(w));
+  }, []);
+
+  const handleBribePandit = useCallback(
+    (kind: BribeKind, reaction: string): boolean => {
+      const target = verdictResult ?? kundliResult;
+      if (!target) return false;
+      const res = spendBribe(bribeWallet, kind);
+      if (!res.ok) return false;
+      setBribeWallet(res.wallet);
+
+      const upgraded = applyGunaBribe(target, kind);
+      setKundliResult(upgraded);
+      setVerdictResult(upgraded);
+      setAgreedDowry((prev) =>
+        prev.includes(`Pandit ji ${BRIBE_ITEMS[kind].emoji} ${BRIBE_ITEMS[kind].label} Setting`)
+          ? prev
+          : [...prev, `Pandit ji ${BRIBE_ITEMS[kind].emoji} ${BRIBE_ITEMS[kind].label} Setting`]
+      );
+      if (upgraded.matched && !target.matched) {
+        triggerCelebration();
+      }
+      if (reaction && pendingPostKundliGossipRef.current) {
+        pendingPostKundliGossipRef.current = upgraded;
+      }
+      return true;
+    },
+    [bribeWallet, kundliResult, triggerCelebration, verdictResult]
+  );
+
+  const handleBribeAunty = useCallback(
+    (kind: BribeKind, reaction: string): boolean => {
+      const res = spendBribe(bribeWallet, kind);
+      if (!res.ok) return false;
+      setBribeWallet(res.wallet);
+      const boost = BRIBE_ITEMS[kind].auntyBoost;
+      setRoast((prev) => {
+        if (!prev) return prev;
+        const nextScore = Math.min(10, prev.scoreOutOf10 + boost);
+        const next: RoastResponse = {
+          ...prev,
+          scoreOutOf10: nextScore,
+          verdictStamp:
+            nextScore >= 8 ? 'PASS' : nextScore >= 5 ? 'BORDERLINE' : 'NEEDS CHAI',
+          auntyMood: nextScore >= 8 ? 'blessing' : 'amused',
+          roast: `${prev.roast} — ${reaction}`,
+        };
+        saveLastRoast(next);
+        return next;
+      });
+      return true;
+    },
+    [bribeWallet]
+  );
+
+  const handleBribePadosi = useCallback(
+    (kind: BribeKind, reaction: string): boolean => {
+      const res = spendBribe(bribeWallet, kind);
+      if (!res.ok) return false;
+      setBribeWallet(res.wallet);
+      setGossip((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          intensity: 'Mild Chai',
+          rumour: reaction,
+        };
+      });
+      return true;
+    },
+    [bribeWallet]
+  );
+
   const auntyPanelNode = biodata ? (
     <AiAuntyPanel
       biodata={biodata}
@@ -476,6 +657,19 @@ function AppContent() {
       onSummonGossip={() => void summonGossip('post-biodata', biodata)}
       onGoMatches={() => navigate('/matches')}
       onGoKundli={() => navigate('/kundli')}
+      onRoastListened={() => triggerMissionPassed('aunty-approval')}
+      bribeBar={
+        roast ? (
+          <BribeBar
+            target="aunty"
+            title="Bribe Sharmaji Aunty (Chai / Samosa)"
+            wallet={bribeWallet}
+            onBribe={handleBribeAunty}
+            onRefill={handleRefillBribes}
+            compact
+          />
+        ) : undefined
+      }
     />
   ) : null;
 
@@ -488,6 +682,9 @@ function AppContent() {
       gossipUnread={gossipUnread}
       onSummonGossip={() => void summonGossip('manual')}
       onOpenAbout={() => navigate('/about')}
+      missionBadge={
+        <MissionHudBadge state={missionState} onResetMissions={handleResetMissions} />
+      }
       petalBoost={petalBoost}
       shake={shaking}
     >
@@ -554,6 +751,16 @@ function AppContent() {
               onProceedNegotiation={handleProceedNegotiation}
               onProceedResult={handleProceedResult}
               onGoBiodata={() => navigate('/biodata')}
+              bribeBar={
+                <BribeBar
+                  target="pandit"
+                  title="Bribe Pandit ji (Increase Gunas!)"
+                  wallet={bribeWallet}
+                  onBribe={handleBribePandit}
+                  onRefill={handleRefillBribes}
+                  disabled={Boolean(kundliResult && kundliResult.totalScore >= 36)}
+                />
+              }
             />
           }
         />
@@ -609,6 +816,16 @@ function AppContent() {
               onGoKundli={() => navigate('/kundli')}
               onGoBiodata={() => navigate('/biodata')}
               onStartEscape={() => navigate('/escape')}
+              onCertificateDownloaded={(matched) => {
+                if (matched) {
+                  triggerMissionPassed('pakka-karo');
+                } else {
+                  triggerMissionRetry(
+                    'pakka-karo',
+                    'Download saved! Pass Kundli (18+ gunas) to earn Pakka Karo.'
+                  );
+                }
+              }}
             />
           }
         />
@@ -688,7 +905,12 @@ function AppContent() {
         loading={gossipLoading}
         moment={gossipMoment}
         voiceEnabled={settings.voiceEnabled}
-        onClose={() => setGossipOpen(false)}
+        onClose={() => {
+          setGossipOpen(false);
+          if (gossip) {
+            triggerMissionPassed('mohalla-damage');
+          }
+        }}
         onNextRumour={() =>
           void summonGossip(
             gossipMoment,
@@ -697,6 +919,43 @@ function AppContent() {
             kundliResult?.totalScore
           )
         }
+        bribeBar={
+          gossip ? (
+            <BribeBar
+              target="padosi"
+              title="Hush Padosi Aunty with Chai / Samosa"
+              wallet={bribeWallet}
+              onBribe={handleBribePadosi}
+              onRefill={handleRefillBribes}
+              compact
+            />
+          ) : undefined
+        }
+      />
+
+      <VerdictOverlay
+        open={verdictOpen}
+        result={verdictResult}
+        sfxEnabled={settings.sfxEnabled}
+        onToggleSfx={() => handleToggleSetting('sfxEnabled')}
+        onContinue={handleVerdictContinue}
+        onTryAgain={handleVerdictTryAgain}
+        bribeBar={
+          <BribeBar
+            target="pandit"
+            title="Slip Chai / Samosa to Pandit ji!"
+            wallet={bribeWallet}
+            onBribe={handleBribePandit}
+            onRefill={handleRefillBribes}
+            compact
+          />
+        }
+      />
+
+      <MissionBanner
+        event={missionBannerEvent}
+        sfxEnabled={settings.sfxEnabled}
+        onDismiss={() => setMissionBannerEvent(null)}
       />
     </AppShell>
   );

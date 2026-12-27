@@ -40,6 +40,7 @@ export interface ResultScreenProps {
   onGoKundli: () => void;
   onGoBiodata: () => void;
   onStartEscape?: () => void;
+  onCertificateDownloaded?: (matched: boolean) => void;
 }
 
 function sanitizeFilename(input: string): string {
@@ -94,6 +95,7 @@ export function ResultScreen({
   onGoKundli,
   onGoBiodata,
   onStartEscape,
+  onCertificateDownloaded,
 }: ResultScreenProps) {
   const [activeTab, setActiveTab] = useState<'certificate' | 'patrika'>('certificate');
   const [elopedLocally, setElopedLocally] = useState(false);
@@ -209,6 +211,7 @@ export function ResultScreen({
       document.body.removeChild(link);
       showToast('PNG saved! Frame it before Sharma ji asks for proof.');
       sfx.playWin98Ding();
+      onCertificateDownloaded?.(Boolean(record.kundli.matched));
     } catch {
       showToast(
         'Browser blocked PNG export. Please take a screenshot or use Open Public Wedding Page!',
