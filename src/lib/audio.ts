@@ -1,0 +1,445 @@
+/**
+ * Pure Web Audio API sound engine for Rishta.exe.
+ * Zero external MP3s — all sounds synthesized on the fly with graceful fallback
+ * for missing AudioContext, autoplay locks, and mute toggles.
+ */
+
+type AudioContextCtor = typeof AudioContext;
+
+function getAudioContextCtor(): AudioContextCtor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    AudioContext?: AudioContextCtor;
+    webkitAudioContext?: AudioContextCtor;
+  };
+  return win.AudioContext ?? win.webkitAudioContext ?? null;
+}
+
+class RishtaAudioEngine {
+  private ctx: AudioContext | null = null;
+  private enabled = true;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private ensureContext(): AudioContext | null {
+    if (!this.enabled) return null;
+    if (typeof window === 'undefined') return null;
+
+    if (!this.ctx) {
+      const Ctor = getAudioContextCtor();
+      if (!Ctor) return null;
+      try {
+        this.ctx = new Ctor();
+      } catch {
+        return null;
+      }
+    }
+
+    if (this.ctx.state === 'suspended') {
+      try {
+        void this.ctx.resume();
+      } catch {
+        // Autoplay restriction — ignore silently until next gesture.
+      }
+    }
+
+    return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.floor(ctx.sampleRate * 1.2);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private safePlay(fn: (ctx: AudioContext, now: number) => void): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      fn(ctx, ctx.currentTime);
+    } catch {
+      // Never let Web Audio throw into UI event handlers.
+    }
+  }
+
+  private playNoiseBurst(
+    ctx: AudioContext,
+    startTime: number,
+    duration: number,
+    filterType: BiquadFilterType,
+    freqStart: number,
+    freqEnd: number,
+    gainPeak: number,
+    q = 1.2
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.setValueAtTime(q, startTime);
+    filter.frequency.setValueAtTime(Math.max(40, freqStart), startTime);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startTime + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(gainPeak, startTime + Math.min(0.015, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    src.start(startTime);
+    src.stop(startTime + duration + 0.02);
+  }
+
+  private playTone(
+    ctx: AudioContext,
+    type: OscillatorType,
+    freqStart: number,
+    freqEnd: number,
+    startTime: number,
+    duration: number,
+    gainPeak: number,
+    attack = 0.01
+  ): void {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, freqStart), startTime);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), startTime + duration);
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(gainPeak, startTime + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+  }
+
+  private playDholBeat(
+    ctx: AudioContext,
+    startTime: number,
+    isBass: boolean,
+    volume = 0.22
+  ): void {
+    if (isBass) {
+      // Deep dhak/bayan thump
+      this.playTone(ctx, 'sine', 135, 58, startTime, 0.24, volume, 0.006);
+      this.playTone(ctx, 'triangle', 190, 72, startTime, 0.14, volume * 0.45, 0.004);
+      this.playNoiseBurst(ctx, startTime, 0.06, 'lowpass', 520, 180, volume * 0.25, 0.8);
+    } else {
+      // Crisp dayan "na/tin" rim slap
+      this.playTone(ctx, 'triangle', 390, 225, startTime, 0.11, volume * 0.65, 0.003);
+      this.playNoiseBurst(ctx, startTime, 0.075, 'bandpass', 1800, 900, volume * 0.42, 1.5);
+    }
+  }
+
+  setEnabled(on: boolean): void {
+    this.enabled = Boolean(on);
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  unlock(): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore unlock failure gracefully.
+    }
+  }
+
+  playClick(): void {
+    this.safePlay((ctx, now) => {
+      this.playNoiseBurst(ctx, now, 0.025, 'highpass', 1800, 2800, 0.09, 1);
+      this.playTone(ctx, 'square', 680, 280, now, 0.032, 0.045, 0.002);
+    });
+  }
+
+  playWin98Ding(): void {
+    this.safePlay((ctx, now) => {
+      // Warm sparkling bell triad evocative of classic Windows chimes
+      const notes = [880, 1318.51, 1760];
+      notes.forEach((freq, idx) => {
+        const t = now + idx * 0.022;
+        this.playTone(ctx, 'sine', freq, freq, t, 0.72, 0.095 - idx * 0.015, 0.006);
+        this.playTone(ctx, 'triangle', freq * 2, freq * 2, t, 0.35, 0.028, 0.005);
+      });
+    });
+  }
+
+  playWin98Error(): void {
+    this.safePlay((ctx, now) => {
+      // Classic stern Win98 "dong!" chord
+      const freqs = [155.56, 207.65, 246.94, 311.13];
+      freqs.forEach((f, idx) => {
+        this.playTone(ctx, idx % 2 === 0 ? 'sawtooth' : 'triangle', f, f * 0.985, now, 0.42, 0.055, 0.005);
+      });
+      this.playTone(ctx, 'sine', 98, 72, now, 0.36, 0.14, 0.004);
+    });
+  }
+
+  playStampSlam(): void {
+    this.safePlay((ctx, now) => {
+      // Heavy desk thud + ink pad slap
+      this.playTone(ctx, 'sine', 165, 42, now, 0.22, 0.28, 0.003);
+      this.playTone(ctx, 'triangle', 220, 62, now, 0.14, 0.14, 0.003);
+      this.playNoiseBurst(ctx, now, 0.11, 'bandpass', 950, 260, 0.2, 0.9);
+      this.playNoiseBurst(ctx, now + 0.015, 0.045, 'highpass', 2200, 1200, 0.08, 1.1);
+    });
+  }
+
+  playWaxSeal(): void {
+    this.safePlay((ctx, now) => {
+      // Soft molten press followed by delicate brass stamp chime
+      this.playTone(ctx, 'sine', 120, 56, now, 0.15, 0.16, 0.008);
+      this.playNoiseBurst(ctx, now, 0.09, 'lowpass', 720, 260, 0.12, 1.2);
+      const t = now + 0.07;
+      this.playTone(ctx, 'sine', 1046.5, 1046.5, t, 0.48, 0.07, 0.006);
+      this.playTone(ctx, 'sine', 1567.98, 1567.98, t + 0.03, 0.42, 0.05, 0.006);
+    });
+  }
+
+  playCardFlip(): void {
+    this.safePlay((ctx, now) => {
+      this.playNoiseBurst(ctx, now, 0.13, 'bandpass', 700, 2400, 0.11, 2.2);
+      this.playTone(ctx, 'triangle', 320, 540, now, 0.09, 0.03, 0.01);
+    });
+  }
+
+  playSwipeRight(): void {
+    this.safePlay((ctx, now) => {
+      // Joyful shaadi spark ascending chime
+      const seq = [523.25, 659.25, 783.99, 1046.5];
+      seq.forEach((f, i) => {
+        const t = now + i * 0.055;
+        this.playTone(ctx, 'sine', f, f, t, 0.28, 0.085, 0.006);
+        this.playTone(ctx, 'triangle', f * 1.5, f * 1.5, t, 0.14, 0.022, 0.005);
+      });
+    });
+  }
+
+  playSwipeLeft(): void {
+    this.safePlay((ctx, now) => {
+      // Wry descending "nahi chalega" boop
+      this.playTone(ctx, 'triangle', 392, 261.63, now, 0.16, 0.1, 0.006);
+      this.playTone(ctx, 'sine', 293.66, 174.61, now + 0.1, 0.22, 0.085, 0.008);
+    });
+  }
+
+  playTypeTick(): void {
+    this.safePlay((ctx, now) => {
+      const jitter = 0.92 + Math.random() * 0.16;
+      this.playNoiseBurst(ctx, now, 0.018, 'bandpass', 2400 * jitter, 1700 * jitter, 0.045, 2.5);
+      this.playTone(ctx, 'square', 520 * jitter, 320 * jitter, now, 0.016, 0.018, 0.002);
+    });
+  }
+
+  playCameraShutter(): void {
+    this.safePlay((ctx, now) => {
+      // Crisp vintage DSLR two-stage mechanical shutter click
+      this.playNoiseBurst(ctx, now, 0.035, 'bandpass', 2600, 1200, 0.2, 1.4);
+      this.playTone(ctx, 'square', 420, 120, now, 0.028, 0.07, 0.002);
+      this.playNoiseBurst(ctx, now + 0.068, 0.052, 'bandpass', 1900, 760, 0.16, 1.2);
+      this.playTone(ctx, 'triangle', 260, 95, now + 0.07, 0.04, 0.06, 0.002);
+    });
+  }
+
+  playTempleBell(): void {
+    this.safePlay((ctx, now) => {
+      // Resonant brass mandir ghanta with rich inharmonic partials
+      const base = 528;
+      const partials: Array<[number, number, number]> = [
+        [1, 0.13, 1.9],
+        [2.02, 0.075, 1.35],
+        [2.99, 0.05, 1.05],
+        [4.18, 0.032, 0.72],
+        [5.44, 0.02, 0.45],
+      ];
+      partials.forEach(([ratio, peak, dur]) => {
+        this.playTone(ctx, 'sine', base * ratio, base * ratio * 0.997, now, dur, peak, 0.004);
+      });
+      this.playNoiseBurst(ctx, now, 0.028, 'highpass', 3200, 2200, 0.07, 2);
+    });
+  }
+
+  playDrumroll(): void {
+    this.safePlay((ctx, now) => {
+      // Escalating festive dholak/snare roll building anticipation
+      const totalHits = 18;
+      let cursor = now;
+      for (let i = 0; i < totalHits; i += 1) {
+        const progress = i / (totalHits - 1);
+        const step = 0.072 - progress * 0.034;
+        const amp = 0.045 + progress * 0.11;
+        this.playNoiseBurst(ctx, cursor, 0.04, 'bandpass', 1100 + progress * 750, 620, amp, 1.8);
+        this.playTone(ctx, 'triangle', 160 + progress * 40, 110, cursor, 0.045, amp * 0.48, 0.003);
+        cursor += step;
+      }
+      // Final punch hit
+      this.playDholBeat(ctx, cursor + 0.02, true, 0.2);
+    });
+  }
+
+  playShehnaiFanfare(): void {
+    this.safePlay((ctx, now) => {
+      // Festive wedding shehnai melody in joyful Raag Bilawal / Kalyan feel
+      // Notes (Hz): Sa=293.66(D4), Re=329.63, Ga=369.99(F#4), Ma#=415.3, Pa=440, Dha=493.88, Ni=554.37, Sa'=587.33
+      const phrase: Array<{ freq: number; glideFrom?: number; t: number; dur: number; amp: number }> = [
+        { freq: 369.99, glideFrom: 329.63, t: 0.0, dur: 0.24, amp: 0.11 }, // Ga
+        { freq: 440.0, glideFrom: 392.0, t: 0.22, dur: 0.22, amp: 0.12 },   // Pa
+        { freq: 493.88, t: 0.42, dur: 0.18, amp: 0.12 },                    // Dha
+        { freq: 587.33, glideFrom: 523.25, t: 0.58, dur: 0.34, amp: 0.14 }, // Sa'
+        { freq: 554.37, t: 0.92, dur: 0.14, amp: 0.11 },                    // Ni
+        { freq: 587.33, t: 1.06, dur: 0.16, amp: 0.12 },                    // Sa'
+        { freq: 493.88, t: 1.22, dur: 0.18, amp: 0.11 },                    // Dha
+        { freq: 440.0, glideFrom: 493.88, t: 1.38, dur: 0.26, amp: 0.12 },  // Pa
+        { freq: 587.33, glideFrom: 440.0, t: 1.66, dur: 0.58, amp: 0.14 },  // Grand Sa' hold
+      ];
+
+      // Subtle festive drone (tanpura Sa)
+      this.playTone(ctx, 'triangle', 146.83, 146.83, now, 2.35, 0.032, 0.08);
+      this.playTone(ctx, 'sine', 220.0, 220.0, now, 2.35, 0.022, 0.1);
+
+      phrase.forEach((n) => {
+        const start = now + n.t;
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        const initialFreq = n.glideFrom ?? n.freq;
+        osc.frequency.setValueAtTime(initialFreq, start);
+        if (n.glideFrom) {
+          osc.frequency.exponentialRampToValueAtTime(n.freq, start + Math.min(0.085, n.dur * 0.42));
+        }
+
+        // Gentle expressive vibrato (andolan)
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(5.6, start);
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.setValueAtTime(n.freq * 0.011, start);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        // Nasal double-reed formant bandpass filter for authentic shehnai warmth
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(Math.min(2200, n.freq * 2.7), start);
+        filter.Q.setValueAtTime(3.2, start);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(n.amp, start + 0.035);
+        gain.gain.setValueAtTime(n.amp * 0.9, start + Math.max(0.04, n.dur - 0.06));
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur + 0.05);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start);
+        lfo.start(start);
+        osc.stop(start + n.dur + 0.08);
+        lfo.stop(start + n.dur + 0.08);
+      });
+
+      // Celebratory baraat dhol pattern underneath (dha-dhin-dhin-dha)
+      const beats: Array<[number, boolean, number]> = [
+        [0.0, true, 0.2],
+        [0.24, false, 0.14],
+        [0.44, true, 0.17],
+        [0.64, false, 0.15],
+        [0.92, true, 0.2],
+        [1.14, false, 0.16],
+        [1.34, false, 0.14],
+        [1.64, true, 0.24],
+        [1.92, false, 0.15],
+        [2.08, true, 0.22],
+      ];
+      beats.forEach(([t, bass, vol]) => this.playDholBeat(ctx, now + t, bass, vol));
+    });
+  }
+
+  playSadTrombone(): void {
+    this.safePlay((ctx, now) => {
+      // Iconic comic descending wah-wah-wah-waaaah
+      const notes: Array<{ f1: number; f2: number; t: number; dur: number; wobble?: boolean }> = [
+        { f1: 293.66, f2: 286, t: 0.0, dur: 0.29 },
+        { f1: 277.18, f2: 270, t: 0.34, dur: 0.29 },
+        { f1: 261.63, f2: 254, t: 0.68, dur: 0.29 },
+        { f1: 246.94, f2: 222.0, t: 1.02, dur: 0.85, wobble: true },
+      ];
+
+      notes.forEach((n) => {
+        const start = now + n.t;
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(n.f1, start);
+        osc.frequency.linearRampToValueAtTime(n.f2, start + n.dur);
+
+        if (n.wobble) {
+          const lfo = ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(6.2, start + 0.12);
+          const lfoGain = ctx.createGain();
+          lfoGain.gain.setValueAtTime(5.5, start + 0.12);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          lfo.start(start + 0.12);
+          lfo.stop(start + n.dur + 0.05);
+        }
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, start);
+        filter.frequency.exponentialRampToValueAtTime(420, start + n.dur);
+        filter.Q.setValueAtTime(2.5, start);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.11, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur + 0.04);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start);
+        osc.stop(start + n.dur + 0.06);
+      });
+    });
+  }
+
+  playGossipPop(): void {
+    this.safePlay((ctx, now) => {
+      // Cheeky whispering neighbor "psst-POP!" double bubble chime
+      this.playTone(ctx, 'sine', 420, 920, now, 0.075, 0.11, 0.005);
+      this.playTone(ctx, 'sine', 580, 1280, now + 0.075, 0.085, 0.12, 0.005);
+      this.playTone(ctx, 'triangle', 1480, 1660, now + 0.15, 0.14, 0.055, 0.005);
+    });
+  }
+}
+
+export const sfx = new RishtaAudioEngine();

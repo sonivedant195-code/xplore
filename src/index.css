@@ -1,0 +1,314 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --maroon: #5b0a1e;
+  --maroon-deep: #3d0513;
+  --cream: #fff4e0;
+  --cream-warm: #fce7c4;
+  --rani: #ff2e88;
+  --gold: #ffc83d;
+  --gold-rich: #d99b16;
+  --winteal: #008080;
+  --win98-face: #c0c0c0;
+  --win98-navy: #000080;
+  --taskbar-h: 42px;
+  --mobile-dock-h: 68px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: #5b0a1e;
+  color: #fff4e0;
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 200, 61, 0.14) 0%, transparent 34%),
+    radial-gradient(circle at 82% 24%, rgba(255, 46, 136, 0.16) 0%, transparent 32%),
+    radial-gradient(circle at 50% 90%, rgba(255, 152, 0, 0.12) 0%, transparent 40%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 200, 61, 0.03) 0px,
+      rgba(255, 200, 61, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 200, 61, 0.03) 0px,
+      rgba(255, 200, 61, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    linear-gradient(180deg, #4b0718 0%, #5b0a1e 42%, #3d0513 100%);
+  background-attachment: fixed;
+}
+
+/* Custom nostalgic maroon-and-gold scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: #3d0513;
+  border-left: 1px solid rgba(255, 200, 61, 0.25);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ffc83d 0%, #d99b16 100%);
+  border: 2px solid #3d0513;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ff2e88;
+}
+
+/* Ornate 1990s Shadi Patrika cream card */
+@layer components {
+  .patrika-card {
+    background-color: #fff4e0;
+    color: #3d0513;
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(255, 200, 61, 0.18), transparent 28%),
+      radial-gradient(circle at 100% 100%, rgba(255, 46, 136, 0.08), transparent 26%),
+      linear-gradient(180deg, rgba(255, 244, 224, 0.98) 0%, rgba(252, 231, 196, 0.96) 100%);
+    border: 3px solid #ffc83d;
+    box-shadow:
+      0 0 0 3px #5b0a1e,
+      0 0 0 5px #ffc83d,
+      0 20px 44px rgba(15, 2, 7, 0.55);
+    position: relative;
+  }
+
+  .patrika-inner-border {
+    border: 1.5px dashed rgba(158, 110, 11, 0.65);
+  }
+
+  /* Authentic Windows 98 beveled surface */
+  .win98-surface {
+    background-color: #c0c0c0;
+    color: #111111;
+    border: 2px solid transparent;
+    box-shadow:
+      inset 1px 1px 0px #ffffff,
+      inset -1px -1px 0px #404040,
+      inset 2px 2px 0px #dfdfdf,
+      inset -2px -2px 0px #808080,
+      6px 8px 0px rgba(20, 0, 8, 0.5);
+  }
+
+  .win98-inset {
+    background-color: #ffffff;
+    color: #111111;
+    box-shadow:
+      inset 1px 1px 0px #808080,
+      inset -1px -1px 0px #ffffff,
+      inset 2px 2px 0px #404040,
+      inset -2px -2px 0px #dfdfdf;
+  }
+
+  .win98-button {
+    background-color: #c0c0c0;
+    color: #111111;
+    font-family: 'VT323', monospace;
+    font-size: 1.15rem;
+    letter-spacing: 0.03em;
+    padding: 0.25rem 0.75rem;
+    box-shadow:
+      inset 1px 1px 0px #ffffff,
+      inset -1px -1px 0px #404040,
+      inset 2px 2px 0px #dfdfdf,
+      inset -2px -2px 0px #808080;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s ease;
+  }
+  .win98-button:active:not(:disabled) {
+    box-shadow:
+      inset 1px 1px 0px #404040,
+      inset -1px -1px 0px #ffffff,
+      inset 2px 2px 0px #808080,
+      inset -2px -2px 0px #dfdfdf;
+    transform: translate(1px, 1px);
+  }
+  .win98-button:focus-visible {
+    outline: 1px dotted #111111;
+    outline-offset: -4px;
+  }
+  .win98-button:disabled {
+    color: #808080;
+    cursor: not-allowed;
+  }
+
+  .win98-titlebar-teal {
+    background: linear-gradient(90deg, #008080 0%, #00a3a3 100%);
+    color: #ffffff;
+    font-family: 'VT323', monospace;
+  }
+
+  .win98-titlebar-maroon {
+    background: linear-gradient(90deg, #5b0a1e 0%, #961c3a 60%, #d99b16 100%);
+    color: #fff4e0;
+    font-family: 'VT323', monospace;
+  }
+
+  /* Signature rani pink wedding CTA button */
+  .btn-shaadi {
+    background: linear-gradient(180deg, #ff4799 0%, #ff2e88 55%, #d81b6f 100%);
+    color: #fff4e0;
+    border: 2.5px solid #ffc83d;
+    box-shadow:
+      0 5px 0 #7f0d3e,
+      0 0 0 2px #3d0513,
+      0 14px 28px rgba(255, 46, 136, 0.38);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    cursor: pointer;
+  }
+  .btn-shaadi:hover:not(:disabled) {
+    filter: brightness(1.07);
+    transform: translateY(-2px);
+    box-shadow:
+      0 7px 0 #7f0d3e,
+      0 0 0 2px #3d0513,
+      0 18px 34px rgba(255, 46, 136, 0.5);
+  }
+  .btn-shaadi:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow:
+      0 2px 0 #7f0d3e,
+      0 0 0 2px #3d0513,
+      0 6px 14px rgba(255, 46, 136, 0.3);
+  }
+  .btn-shaadi:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-gold {
+    background: linear-gradient(180deg, #ffe07d 0%, #ffc83d 55%, #d99b16 100%);
+    color: #3d0513;
+    border: 2px solid #5b0a1e;
+    box-shadow:
+      0 4px 0 #7c5206,
+      0 10px 20px rgba(0, 0, 0, 0.32);
+    font-weight: 700;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    cursor: pointer;
+  }
+  .btn-gold:hover:not(:disabled) {
+    filter: brightness(1.05);
+    transform: translateY(-2px);
+  }
+  .btn-gold:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #7c5206;
+  }
+
+  .btn-teal {
+    background: linear-gradient(180deg, #00a3a3 0%, #008080 65%, #005d5d 100%);
+    color: #fff4e0;
+    border: 2px solid #ffc83d;
+    box-shadow: 0 4px 0 #003e3e, 0 10px 20px rgba(0, 0, 0, 0.3);
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-teal:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .btn-teal:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #003e3e;
+  }
+
+  /* Retro golden shimmer text */
+  .text-gold-foil {
+    background: linear-gradient(120deg, #ffe499 0%, #ffc83d 30%, #fff4e0 52%, #ffc83d 74%, #d99b16 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmerGold 5.5s ease infinite;
+  }
+
+  /* Soft paper grain texture overlay */
+  .patrika-grain {
+    background-image: radial-gradient(rgba(91, 10, 30, 0.045) 0.7px, transparent 0.7px);
+    background-size: 6px 6px;
+  }
+
+  /* Subtle CRT scanline option for BSOD / Win98 popups */
+  .crt-scanlines {
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.08) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+
+  /* Dramatic screen shake utility */
+  .shake-dramatic {
+    animation: screenShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+}
+
+@keyframes screenShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-11px, 5px, 0) rotate(-0.6deg); }
+  24% { transform: translate3d(10px, -6px, 0) rotate(0.6deg); }
+  36% { transform: translate3d(-9px, -4px, 0) rotate(-0.4deg); }
+  48% { transform: translate3d(8px, 6px, 0) rotate(0.4deg); }
+  60% { transform: translate3d(-6px, -3px, 0); }
+  72% { transform: translate3d(5px, 3px, 0); }
+  84% { transform: translate3d(-2px, -1px, 0); }
+}
+
+/* 3D card flip helpers */
+.perspective-1200 {
+  perspective: 1200px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Safe-area spacing helpers for mobile + desktop taskbar */
+.pb-shell-safe {
+  padding-bottom: calc(var(--mobile-dock-h) + env(safe-area-inset-bottom, 0px) + 1.25rem);
+}
+@media (min-width: 768px) {
+  .pb-shell-safe {
+    padding-bottom: calc(var(--taskbar-h) + 1.5rem);
+  }
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .animate-wobble,
+  .animate-peek,
+  .animate-marquee,
+  .animate-shimmer-gold,
+  .shake-dramatic {
+    animation: none !important;
+  }
+}
